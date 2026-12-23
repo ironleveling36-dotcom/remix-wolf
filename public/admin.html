@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>REMIX · Admin</title>
+<style>
+:root{--bg:#07060a;--card:#120e14;--line:#3a1520;--red:#ff2d4a;--red2:#b01028;--text:#fce8ec;--muted:#a07a86;--green:#3dff9a;--amber:#ffc14d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:radial-gradient(ellipse 90% 50% at 100% 0,#3a0a14,transparent),var(--bg);color:var(--text);min-height:100vh}
+header{display:flex;align-items:center;gap:12px;padding:14px 5%;border-bottom:1px solid var(--line);background:#0d0a0e;position:sticky;top:0;z-index:10}
+header strong{font-size:17px;letter-spacing:.06em}
+header strong span{color:var(--red)}
+.badge{font-size:11px;padding:3px 8px;border-radius:999px;background:rgba(255,45,74,.15);color:var(--red);font-weight:700}
+nav{display:flex;gap:6px;flex-wrap:wrap;padding:12px 5%}
+nav button{background:#161016;border:1px solid var(--line);color:var(--muted);padding:10px 14px;border-radius:10px;font-weight:700;font-size:12px;cursor:pointer}
+nav button.active{color:#fff;border-color:var(--red);background:linear-gradient(135deg,#3a1018,#1a0a10);box-shadow:0 0 18px rgba(255,45,74,.25)}
+main{width:min(1100px,92%);margin:0 auto 40px}
+.panel{display:none}.panel.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:16px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.tile .n{font-size:28px;font-weight:800;color:#fff}.tile .l{font-size:11px;color:var(--muted);margin-top:4px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;margin:14px 0}
+h2{font-size:15px;margin-bottom:12px;letter-spacing:.04em}
+label{display:block;font-size:11px;color:var(--muted);margin:10px 0 4px;font-weight:700}
+input,textarea,select{width:100%;background:#0a080c;border:1px solid var(--line);border-radius:10px;padding:11px 12px;color:var(--text);font:inherit}
+button.btn{background:linear-gradient(135deg,var(--red),var(--red2));border:0;color:#fff;padding:11px 16px;border-radius:10px;font-weight:800;cursor:pointer;margin-top:10px}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--muted);padding:9px 12px;border-radius:10px;cursor:pointer;font-weight:700}
+button.danger{background:rgba(255,45,74,.15);border:1px solid var(--red);color:var(--red);padding:8px 12px;border-radius:8px;cursor:pointer}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px}
+.ok{background:var(--green);box-shadow:0 0 8px var(--green)}.bad{background:var(--red)}.chk{background:var(--amber);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.4}}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th,td{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-size:10px;text-transform:uppercase}
+.msg{font-size:12px;margin-top:8px;color:var(--muted)}
+.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
+.mono{font-family:ui-monospace,monospace;font-size:11px;word-break:break-all}
+</style>
+</head>
+<body>
+<header>
+  <strong>REMIX <span>/ WOLF</span></strong>
+  <span class="badge">ADMIN</span>
+  <span id="enginePill" class="badge" style="margin-left:auto">ENGINE …</span>
+</header>
+<nav>
+  <button type="button" class="active" data-p="dash">Dashboard</button>
+  <button type="button" data-p="orders">Live Orders</button>
+  <button type="button" data-p="proxy">Proxies</button>
+  <button type="button" data-p="users">Users</button>
+  <button type="button" data-p="links">Channels & Links</button>
+  <button type="button" data-p="settings">Settings</button>
+</nav>
+<main>
+  <div id="auth" class="card">Verifying admin…</div>
+
+  <section class="panel active" id="p-dash">
+    <div class="grid" id="engineTiles"></div>
+    <div class="card">
+      <h2>Engine</h2>
+      <div id="engineDetail" class="msg">—</div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-orders">
+    <div class="grid" id="orderTiles"></div>
+    <div class="card">
+      <div class="row">
+        <input id="orderQ" placeholder="Search order / user" style="flex:1"/>
+        <select id="orderStatus">
+          <option value="all">All</option>
+          <option value="pending">Pending</option>
+          <option value="active">Active</option>
+          <option value="delivered">Delivered</option>
+          <option value="cancel">Cancelled</option>
+          <option value="fail">Failed</option>
+        </select>
+        <button class="ghost" type="button" onclick="loadOrders()">Refresh</button>
+      </div>
+      <div style="overflow:auto;margin-top:12px">
+        <table><thead><tr><th>Order ID</th><th>User</th><th>Status</th><th>When</th><th>Restaurant</th></tr></thead>
+        <tbody id="orderBody"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-proxy">
+    <div class="card">
+      <h2>Proxy Management (whole bot)</h2>
+      <label>Proxy URL (http://user:pass@host:port or host:port:user:pass)</label>
+      <input id="proxyUrl" placeholder="http://user:pass@host:port"/>
+      <label>Label</label>
+      <input id="proxyLabel" placeholder="residential-1"/>
+      <button class="btn" type="button" onclick="addProxy()">Add Proxy</button>
+      <div id="proxyList" style="margin-top:16px"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-users">
+    <div class="card">
+      <h2>User Accounts</h2>
+      <div class="row">
+        <button class="btn" type="button" onclick="exportUsers()">Export All Accounts JSON</button>
+      </div>
+      <div id="exportMsg" class="msg"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-links">
+    <div class="card">
+      <h2>Customizable Channels & Bots</h2>
+      <label>Buy Accounts bot URL</label>
+      <input id="buyUrl" placeholder="https://t.me/YourShopBot"/>
+      <label>Support bot URL</label>
+      <input id="supportUrl" placeholder="https://t.me/SupportBot"/>
+      <label>Force-join / External channel URL</label>
+      <input id="channelUrl" placeholder="https://t.me/yourchannel"/>
+      <button class="btn" type="button" onclick="saveLinks()">Save Links</button>
+      <div id="linksMsg" class="msg"></div>
+    </div>
+  </section>
+
+  <section class="panel" id="p-settings">
+    <div class="card">
+      <h2>Fees</h2>
+      <label>Order Fee (₹)</label>
+      <input type="number" id="orderFee" min="0" step="0.5"/>
+      <label>Min Deposit (₹)</label>
+      <input type="number" id="minDeposit" min="1"/>
+      <button class="btn" type="button" onclick="saveFees()">Save Settings</button>
+      <div id="feeMsg" class="msg"></div>
+      <hr style="border-color:var(--line);margin:18px 0"/>
+      <h2>Mass Wallet Credit</h2>
+      <input type="number" id="massAmt" min="1" placeholder="Amount ₹"/>
+      <button class="btn" type="button" onclick="massCredit()">Send to All Users</button>
+      <div id="massMsg" class="msg"></div>
+    </div>
+  </section>
+</main>
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+const uid = String(tg?.initDataUnsafe?.user?.id || new URLSearchParams(location.search).get('uid') || '');
+const H = () => ({ 'Content-Type': 'application/json', 'x-tg-user-id': uid });
+
+async function api(path, opt={}) {
+  const r = await fetch(path, { ...opt, headers: { ...H(), ...(opt.headers||{}) } });
+  const d = await r.json().catch(()=>({}));
+  if (!r.ok || d.success === false) throw new Error(d.error || r.statusText);
+  return d;
+}
+
+document.querySelectorAll('nav button').forEach(b=>{
+  b.onclick=()=>{
+    document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+    document.getElementById('p-'+b.dataset.p).classList.add('active');
+  };
+});
+
+async function boot(){
+  try {
+    const cfg = await api('/api/admin/settings');
+    document.getElementById('auth').style.display='none';
+    document.getElementById('orderFee').value = cfg.orderFee;
+    document.getElementById('minDeposit').value = cfg.minDeposit;
+    document.getElementById('buyUrl').value = cfg.buyAccountsUrl || '';
+    document.getElementById('supportUrl').value = cfg.supportBotUrl || '';
+    document.getElementById('channelUrl').value = cfg.externalChannelUrl || '';
+    renderProxies(cfg.proxies||[]);
+    loadEngine(); loadOrders();
+    setInterval(loadEngine, 8000);
+    setInterval(loadOrders, 10000);
+  } catch(e) {
+    document.getElementById('auth').innerHTML = '<span style="color:var(--red)">❌ '+e.message+'</span>';
+  }
+}
+
+async function loadEngine(){
+  try{
+    const d = await api('/api/admin/engine');
+    const st = d.status||'running';
+    const color = st==='running'?'ok':st==='restarting'?'chk':'bad';
+    document.getElementById('enginePill').textContent = 'ENGINE '+st.toUpperCase();
+    document.getElementById('engineTiles').innerHTML = `
+      <div class="tile"><div class="n"><span class="status-dot ${color}"></span>${st}</div><div class="l">Status</div></div>
+      <div class="tile"><div class="n">${d.uptimeText||'—'}</div><div class="l">Uptime</div></div>
+      <div class="tile"><div class="n">${d.memoryMB||0} MB</div><div class="l">Memory</div></div>`;
+    document.getElementById('engineDetail').textContent = 'Healthy · Node '+d.node;
+  }catch(e){}
+}
+
+async function loadOrders(){
+  try{
+    const q = document.getElementById('orderQ').value;
+    const status = document.getElementById('orderStatus').value;
+    const d = await api('/api/admin/orders/live?q='+encodeURIComponent(q)+'&status='+encodeURIComponent(status));
+    const c = d.counts||{};
+    document.getElementById('orderTiles').innerHTML = `
+      <div class="tile"><div class="n">${c.total||0}</div><div class="l">Total</div></div>
+      <div class="tile"><div class="n">${c.active||0}</div><div class="l">Active</div></div>
+      <div class="tile"><div class="n">${c.pending||0}</div><div class="l">Pending</div></div>
+      <div class="tile"><div class="n">${c.delivered||0}</div><div class="l">Delivered</div></div>
+      <div class="tile"><div class="n">${c.cancelled||0}</div><div class="l">Cancelled</div></div>
+      <div class="tile"><div class="n">${c.failed||0}</div><div class="l">Failed</div></div>`;
+    document.getElementById('orderBody').innerHTML = (d.orders||[]).map(o=>`<tr>
+      <td class="mono">${o.orderId||'—'}</td><td class="mono">${o.userId}</td>
+      <td>${o.status}</td><td>${o.createdAt?new Date(o.createdAt).toLocaleString():'—'}</td>
+      <td>${o.restaurant||'—'}</td></tr>`).join('') || '<tr><td colspan="5">No orders in memory</td></tr>';
+  }catch(e){}
+}
+
+function renderProxies(list){
+  const box = document.getElementById('proxyList');
+  if(!list.length){ box.innerHTML='<div class="msg">No proxies yet</div>'; return; }
+  box.innerHTML = list.map(p=>{
+    const dot = p.lastStatus==='connected'?'ok':p.lastStatus==='checking'?'chk':'bad';
+    const label = p.lastStatus==='connected'?'🟢 Connected':p.lastStatus==='checking'?'🟡 Checking':'🔴 Failed';
+    return `<div class="card" style="padding:12px;margin:8px 0">
+      <div class="row"><span class="status-dot ${dot}"></span><b>${label}</b>
+        <span class="mono" style="flex:1">${p.url}</span>
+        <span class="msg">${p.lastMs||0}ms</span>
+        <button class="ghost" type="button" onclick="testProxy('${p.id}')">Test</button>
+        <button class="danger" type="button" onclick="delProxy('${p.id}')">Remove</button>
+      </div>
+      ${p.lastError?`<div class="msg err">${p.lastError}</div>`:''}
+    </div>`;
+  }).join('');
+}
+async function addProxy(){
+  const url=document.getElementById('proxyUrl').value.trim();
+  const label=document.getElementById('proxyLabel').value.trim();
+  const d=await api('/api/admin/proxies',{method:'POST',body:JSON.stringify({url,label})});
+  renderProxies(d.proxies); document.getElementById('proxyUrl').value='';
+}
+async function delProxy(id){ const d=await api('/api/admin/proxies/'+id,{method:'DELETE'}); renderProxies(d.proxies); }
+async function testProxy(id){ await api('/api/admin/proxies/'+id+'/test',{method:'POST',body:'{}'}); 
+  const all=await api('/api/admin/proxies'); renderProxies(all.proxies); }
+
+async function exportUsers(){
+  try{
+    const r = await fetch('/api/admin/users/export', { headers: H() });
+    if (!r.ok) throw new Error('Export failed');
+    const b = await r.blob();
+    const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download='remix-users-accounts.json'; a.click();
+    document.getElementById('exportMsg').className='msg ok';
+    document.getElementById('exportMsg').textContent='Downloaded';
+  }catch(e){ document.getElementById('exportMsg').className='msg err'; document.getElementById('exportMsg').textContent=e.message; }
+}
+
+async function saveLinks(){
+  try{
+    await api('/api/admin/settings',{method:'POST',body:JSON.stringify({
+      buyAccountsUrl: document.getElementById('buyUrl').value.trim(),
+      supportBotUrl: document.getElementById('supportUrl').value.trim(),
+      externalChannelUrl: document.getElementById('channelUrl').value.trim(),
+    })});
+    document.getElementById('linksMsg').className='msg ok';
+    document.getElementById('linksMsg').textContent='Saved';
+  }catch(e){ document.getElementById('linksMsg').className='msg err'; document.getElementById('linksMsg').textContent=e.message; }
+}
+async function saveFees(){
+  try{
+    await api('/api/admin/settings',{method:'POST',body:JSON.stringify({
+      orderFee: Number(document.getElementById('orderFee').value),
+      minDeposit: Number(document.getElementById('minDeposit').value),
+    })});
+    document.getElementById('feeMsg').className='msg ok'; document.getElementById('feeMsg').textContent='Saved';
+  }catch(e){ document.getElementById('feeMsg').className='msg err'; document.getElementById('feeMsg').textContent=e.message; }
+}
+async function massCredit(){
+  try{
+    const amount=Number(document.getElementById('massAmt').value);
+    const d=await api('/api/admin/wallet/mass-credit',{method:'POST',body:JSON.stringify({amount})});
+    document.getElementById('massMsg').className='msg ok';
+    document.getElementById('massMsg').textContent='Sent';
+  }catch(e){ document.getElementById('massMsg').className='msg err'; document.getElementById('massMsg').textContent=e.message; }
+}
+boot();
+</script>
+</body>
+</html>
